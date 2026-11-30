@@ -35,6 +35,7 @@ from aegis.evidence_model import CapabilityType
 from aegis.trace_audit import AuditRule
 from aegis.trace_audit.parser import parse_trace_file
 from aegis.trace_audit.ingest import ingest_otlp
+from aegis.trace_audit.phoenix_client import fetch_trace, PhoenixError
 from aegis.trace_audit.reconciler import Reconciler
 from aegis.trace_audit.state import load_state
 from ui.terminal_ui import TerminalUI
@@ -316,6 +317,24 @@ def ingest_otlp_cmd(
         ui.print_error(f"Ingest failed: {e}")
         raise typer.Exit(code=2)
     console.print(f"Ingested trace {trace.trace_id} ({len(trace.spans)} spans) -> {out}")
+    raise typer.Exit(code=0)
+
+
+@app.command("phoenix-fetch")
+def phoenix_fetch_cmd(
+    trace_id: str = typer.Option(..., "--trace-id", help="Trace ID to fetch from Phoenix."),
+    endpoint: str = typer.Option(..., "--endpoint", help="Phoenix HTTP endpoint base URL."),
+    out: str = typer.Option(..., "--out", help="Output path for normalized trace."),
+) -> None:
+    """Fetch a trace by ID from an Arize Phoenix instance."""
+    try:
+        trace = fetch_trace(trace_id, endpoint)
+    except Exception as e:
+        ui.print_error(f"Phoenix fetch failed: {e}")
+        raise typer.Exit(code=2)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(trace.model_dump_json(indent=2), encoding="utf-8")
+    console.print(f"Fetched trace {trace.trace_id} ({len(trace.spans)} spans) -> {out}")
     raise typer.Exit(code=0)
 
 
