@@ -37,6 +37,8 @@ from aegis.trace_audit.parser import parse_trace_file
 from aegis.trace_audit.ingest import ingest_otlp
 from aegis.trace_audit.hooks import trace as trace_decorator
 from aegis.trace_audit.phoenix_client import fetch_trace, PhoenixError
+from aegis.trace_audit.phoenix_annotate import push_annotations, PhoenixAnnotationError
+from aegis.trace_audit.models import AuditReport
 from aegis.trace_audit.reconciler import Reconciler
 from aegis.trace_audit.state import load_state
 from aegis.trace_audit.benchmark import BenchmarkRunner
@@ -374,6 +376,28 @@ def phoenix_fetch_cmd(
     console.print(f"Fetched trace {trace.trace_id} ({len(trace.spans)} spans) -> {out}")
     raise typer.Exit(code=0)
 
+
+
+
+@app.command("phoenix-annotate")
+def phoenix_annotate_cmd(
+    trace_id: str = typer.Option(..., "--trace-id", help="Trace ID to annotate."),
+    endpoint: str = typer.Option(..., "--endpoint", help="Phoenix HTTP endpoint base URL."),
+    report: str = typer.Option(..., "--report", help="Path to AuditReport JSON."),
+) -> None:
+    """Push AuditReport findings as span annotations to Phoenix."""
+    try:
+        rep = AuditReport.model_validate_json(Path(report).read_text())
+    except Exception as e:
+        ui.print_error(f"Failed to load report: {e}")
+        raise typer.Exit(code=2)
+    try:
+        n = push_annotations(rep, endpoint)
+    except Exception as e:
+        ui.print_error(f"Phoenix annotate failed: {e}")
+        raise typer.Exit(code=2)
+    console.print(f"Pushed {n} annotations for trace {trace_id}")
+    raise typer.Exit(code=0)
 
 @app.command("demo")
 def demo_cmd() -> None:
