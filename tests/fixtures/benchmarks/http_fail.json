@@ -1,0 +1,63 @@
+{
+  "name": "http_fail",
+  "trace": {
+    "trace_id": "trace-clean-001",
+    "spans": [
+      {
+        "span_id": "s1",
+        "trace_id": "trace-clean-001",
+        "name": "agent",
+        "attributes": {
+          "openinference.span.kind": "AGENT"
+        },
+        "status": {
+          "status_code": "OK"
+        },
+        "start_time": 1700000000000000000,
+        "end_time": 1700000001000000000
+      },
+      {
+        "span_id": "s2",
+        "trace_id": "trace-clean-001",
+        "parent_id": "s1",
+        "name": "write_file",
+        "attributes": {
+          "openinference.span.kind": "TOOL",
+          "tool.name": "write_file"
+        },
+        "status": {
+          "status_code": "OK"
+        },
+        "start_time": 1700000000100000000,
+        "end_time": 1700000000200000000
+      }
+    ]
+  },
+  "state": {
+    "files": {},
+    "tool_receipts": [],
+    "http_receipts": [
+      {
+        "method": "POST",
+        "url": "https://x/deploy",
+        "status_code": 500
+      }
+    ]
+  },
+  "rules": [
+    {
+      "rule_id": "h",
+      "description": "http",
+      "target": "http",
+      "predicate": {
+        "url_contains": "deploy",
+        "status_code": 200
+      },
+      "severity_on_fail": "DRIFT"
+    }
+  ],
+  "expected_severities": [
+    "DRIFT",
+    "PHANTOM_ACTION"
+  ]
+}

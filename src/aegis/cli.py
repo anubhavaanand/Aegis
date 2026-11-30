@@ -37,6 +37,7 @@ from aegis.trace_audit.parser import parse_trace_file
 from aegis.trace_audit.ingest import ingest_otlp
 from aegis.trace_audit.reconciler import Reconciler
 from aegis.trace_audit.state import load_state
+from aegis.trace_audit.benchmark import BenchmarkRunner
 from ui.terminal_ui import TerminalUI
 
 app = typer.Typer(
@@ -316,6 +317,31 @@ def ingest_otlp_cmd(
         ui.print_error(f"Ingest failed: {e}")
         raise typer.Exit(code=2)
     console.print(f"Ingested trace {trace.trace_id} ({len(trace.spans)} spans) -> {out}")
+    raise typer.Exit(code=0)
+
+
+@app.command("benchmark")
+def benchmark_cmd(
+    fixtures_dir: Optional[str] = typer.Option(None, "--fixtures-dir", help="Path to benchmark fixtures directory."),
+    out: Optional[str] = typer.Option(None, "--out", "-o", help="Output file path (stdout if omitted)."),
+) -> None:
+    """Run the offline benchmark suite and report precision/recall."""
+    import json
+    base = Path(fixtures_dir) if fixtures_dir else (Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "benchmarks")
+    if not base.exists():
+        base = Path("tests/fixtures/benchmarks")
+    try:
+        runner = BenchmarkRunner(base)
+        result = runner.run()
+    except Exception as e:
+        ui.print_error(f"Benchmark failed: {e}")
+        raise typer.Exit(code=2)
+    content = json.dumps(result, indent=2)
+    if out:
+        Path(out).write_text(content, encoding="utf-8")
+        ui.print_success(f"Wrote benchmark report to {out}")
+    else:
+        console.print(content)
     raise typer.Exit(code=0)
 
 
