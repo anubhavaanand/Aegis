@@ -34,6 +34,7 @@ from aegis.capability_registry import CapabilityRegistry
 from aegis.evidence_model import CapabilityType
 from aegis.trace_audit import AuditRule
 from aegis.trace_audit.parser import parse_trace_file
+from aegis.trace_audit.ingest import ingest_otlp
 from aegis.trace_audit.reconciler import Reconciler
 from aegis.trace_audit.state import load_state
 from ui.terminal_ui import TerminalUI
@@ -300,6 +301,22 @@ def inspect_cmd(
     console.print(f"spans: {len(t.spans)}")
     for s in t.spans:
         console.print(f"  - [{s.kind}] {s.name} ({s.span_id})")
+
+
+
+@app.command("ingest-otlp")
+def ingest_otlp_cmd(
+    input: str = typer.Option(..., "--input", "-i", help="Path to OTLP JSON file or directory."),
+    out: str = typer.Option(..., "--out", "-o", help="Output path for normalized trace."),
+) -> None:
+    """Ingest OTLP JSON export into a normalized Trace."""
+    try:
+        trace = ingest_otlp(input, out)
+    except Exception as e:
+        ui.print_error(f"Ingest failed: {e}")
+        raise typer.Exit(code=2)
+    console.print(f"Ingested trace {trace.trace_id} ({len(trace.spans)} spans) -> {out}")
+    raise typer.Exit(code=0)
 
 
 @app.command("demo")
