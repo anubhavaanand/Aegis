@@ -270,25 +270,26 @@ def audit_cmd(
     rules: Optional[str] = typer.Option(None, "--rules", "-r", help="Path to audit rules JSON file."),
     fmt: str = typer.Option("json", "--format", "-f", help="Output format: json or md."),
     out: Optional[str] = typer.Option(None, "--out", "-o", help="Output file path (stdout if omitted)."),
+    fail_on_findings: bool = typer.Option(False, "--fail-on-findings", help="Exit with code 1 when the audit contains non-MATCH findings."),
 ) -> None:
     """Run a deterministic post-execution trace audit."""
     try:
         report = Reconciler().audit_files(trace, state, rules)
+        if fmt == "md":
+            lines = [f"# Aegis Audit Report", f"", f"Trace: {report.trace_id}", f"Verdict: {report.verdict.value}", f""]
+            for fnd in report.findings:
+                lines.append(f"- [{fnd.severity.value}] {fnd.summary}")
+            content = "\n".join(lines) + "\n"
+        else:
+            content = report.model_dump_json(indent=2)
+        if out:
+            Path(out).write_text(content, encoding="utf-8")
+            ui.print_success(f"Wrote report to {out}")
+        else:
+            console.print(content)
     except Exception as e:
         ui.print_error(f"Audit failed: {e}")
         raise typer.Exit(code=2)
-    if fmt == "md":
-        lines = [f"# Aegis Audit Report", f"", f"Trace: {report.trace_id}", f"Verdict: {report.verdict.value}", f""]
-        for fnd in report.findings:
-            lines.append(f"- [{fnd.severity.value}] {fnd.summary}")
-        content = "\n".join(lines) + "\n"
-    else:
-        content = report.model_dump_json(indent=2)
-    if out:
-        Path(out).write_text(content, encoding="utf-8")
-        ui.print_success(f"Wrote report to {out}")
-    else:
-        console.print(content)
     raise typer.Exit(code=report.exit_code)
 
 
@@ -384,6 +385,7 @@ def phoenix_annotate_cmd(
     trace_id: str = typer.Option(..., "--trace-id", help="Trace ID to annotate."),
     endpoint: str = typer.Option(..., "--endpoint", help="Phoenix HTTP endpoint base URL."),
     report: str = typer.Option(..., "--report", help="Path to AuditReport JSON."),
+    fail_on_findings: bool = typer.Option(False, "--fail-on-findings", help="Exit with code 1 when the report contains non-MATCH findings."),
 ) -> None:
     """Push AuditReport findings as span annotations to Phoenix."""
     try:
@@ -397,6 +399,8 @@ def phoenix_annotate_cmd(
         ui.print_error(f"Phoenix annotate failed: {e}")
         raise typer.Exit(code=2)
     console.print(f"Pushed {n} annotations for trace {trace_id}")
+    if fail_on_findings:
+        raise typer.Exit(code=rep.exit_code)
     raise typer.Exit(code=0)
 
 @app.command("demo")
