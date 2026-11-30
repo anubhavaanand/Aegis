@@ -35,6 +35,7 @@ from aegis.evidence_model import CapabilityType
 from aegis.trace_audit import AuditRule
 from aegis.trace_audit.parser import parse_trace_file
 from aegis.trace_audit.ingest import ingest_otlp
+from aegis.trace_audit.hooks import trace as trace_decorator
 from aegis.trace_audit.reconciler import Reconciler
 from aegis.trace_audit.state import load_state
 from aegis.trace_audit.benchmark import BenchmarkRunner
@@ -342,6 +343,17 @@ def benchmark_cmd(
         ui.print_success(f"Wrote benchmark report to {out}")
     else:
         console.print(content)
+    raise typer.Exit(code=0)
+
+
+@app.command("trace-demo")
+def trace_demo_cmd(output: str = typer.Option("trace.json", "--output", "-o", help="Output trace file.")) -> None:
+    """Run a traced function and write an OpenInference trace."""
+    def traced_fn(x, y):
+        return x + y
+    wrapped = trace_decorator("add", output=output)(traced_fn)
+    result = wrapped(2, 3)
+    console.print(f"result={result} trace={output}")
     raise typer.Exit(code=0)
 
 
