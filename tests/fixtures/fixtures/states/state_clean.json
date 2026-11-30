@@ -1,9 +1,0 @@
-{
-  "files": {
-    "README.md": {"path": "README.md", "exists": true, "sha256": "abc123"}
-  },
-  "tool_receipts": [
-    {"tool_name": "write_file", "success": true}
-  ],
-  "http_receipts": []
-}

@@ -1,5 +1,0 @@
-[
-  {"rule_id": "file-readme", "description": "README must exist", "target": "file", "predicate": {"path": "README.md", "must_exist": true}, "severity_on_fail": "DRIFT"},
-  {"rule_id": "tool-deploy", "description": "deploy tool must be called", "target": "tool", "predicate": {"tool": "deploy", "must_be_called": true}, "severity_on_fail": "DRIFT"},
-  {"rule_id": "http-deploy", "description": "deploy http 200", "target": "http", "predicate": {"url_contains": "deploy", "status_code": 200}, "severity_on_fail": "DRIFT"}
-]
