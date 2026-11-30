@@ -32,6 +32,11 @@ from aegis.audit_logger import AuditLogger
 from aegis.runner import AegisLoopRunner
 from aegis.capability_registry import CapabilityRegistry
 from aegis.evidence_model import CapabilityType
+from aegis.trace_audit import AuditRule
+from aegis.trace_audit.parser import parse_trace_file
+from aegis.trace_audit.ingest import ingest_otlp
+from aegis.trace_audit.reconciler import Reconciler
+from aegis.trace_audit.state import load_state
 from ui.terminal_ui import TerminalUI
 
 app = typer.Typer(
@@ -251,6 +256,85 @@ def discover_capabilities(
     except Exception as e:
         ui.print_error(f"Failed to save capability manifest: {e}")
         raise typer.Exit(code=1)
+
+
+@app.command("audit")
+def audit_cmd(
+    trace: str = typer.Option(..., "--trace", "-t", help="Path to trace JSON file."),
+    state: str = typer.Option(..., "--state", "-s", help="Path to observed state JSON file."),
+    rules: Optional[str] = typer.Option(None, "--rules", "-r", help="Path to audit rules JSON file."),
+    fmt: str = typer.Option("json", "--format", "-f", help="Output format: json or md."),
+    out: Optional[str] = typer.Option(None, "--out", "-o", help="Output file path (stdout if omitted)."),
+) -> None:
+    """Run a deterministic post-execution trace audit."""
+    try:
+        report = Reconciler().audit_files(trace, state, rules)
+    except Exception as e:
+        ui.print_error(f"Audit failed: {e}")
+        raise typer.Exit(code=2)
+    if fmt == "md":
+        lines = [f"# Aegis Audit Report", f"", f"Trace: {report.trace_id}", f"Verdict: {report.verdict.value}", f""]
+        for fnd in report.findings:
+            lines.append(f"- [{fnd.severity.value}] {fnd.summary}")
+        content = "\n".join(lines) + "\n"
+    else:
+        content = report.model_dump_json(indent=2)
+    if out:
+        Path(out).write_text(content, encoding="utf-8")
+        ui.print_success(f"Wrote report to {out}")
+    else:
+        console.print(content)
+    raise typer.Exit(code=report.exit_code)
+
+
+@app.command("inspect")
+def inspect_cmd(
+    trace: str = typer.Argument(..., help="Path to trace JSON file."),
+) -> None:
+    """Print a summary of a parsed trace."""
+    try:
+        t = parse_trace_file(trace)
+    except Exception as e:
+        ui.print_error(f"Failed to parse trace: {e}")
+        raise typer.Exit(code=2)
+    console.print(f"trace_id: {t.trace_id}")
+    console.print(f"spans: {len(t.spans)}")
+    for s in t.spans:
+        console.print(f"  - [{s.kind}] {s.name} ({s.span_id})")
+
+
+
+@app.command("ingest-otlp")
+def ingest_otlp_cmd(
+    input: str = typer.Option(..., "--input", "-i", help="Path to OTLP JSON file or directory."),
+    out: str = typer.Option(..., "--out", "-o", help="Output path for normalized trace."),
+) -> None:
+    """Ingest OTLP JSON export into a normalized Trace."""
+    try:
+        trace = ingest_otlp(input, out)
+    except Exception as e:
+        ui.print_error(f"Ingest failed: {e}")
+        raise typer.Exit(code=2)
+    console.print(f"Ingested trace {trace.trace_id} ({len(trace.spans)} spans) -> {out}")
+    raise typer.Exit(code=0)
+
+
+@app.command("demo")
+def demo_cmd() -> None:
+    """Run the bundled offline audit demo."""
+    base = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
+    # fallback to repo root fixtures
+    if not base.exists():
+        base = Path("tests/fixtures")
+    trace_p = base / "traces" / "trace_drift.json"
+    state_p = base / "states" / "state_drift.json"
+    rules_p = base / "rules.json"
+    if not trace_p.exists():
+        ui.print_error("Demo fixtures not found. Run from repo root.")
+        raise typer.Exit(code=2)
+    report = Reconciler().audit_files(trace_p, state_p, rules_p if rules_p.exists() else None)
+    console.print(report.model_dump_json(indent=2))
+    raise typer.Exit(code=report.exit_code)
 
 
 if __name__ == "__main__":
