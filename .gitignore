@@ -54,7 +54,7 @@ logs/
 
 # Arize / Phoenix local data
 phoenix_data/
-traces/
+/traces/
 *.db
 
 # Build artifacts

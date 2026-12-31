@@ -1,0 +1,68 @@
+{
+  "name": "sha_mismatch",
+  "trace": {
+    "trace_id": "trace-clean-001",
+    "spans": [
+      {
+        "span_id": "s1",
+        "trace_id": "trace-clean-001",
+        "name": "agent",
+        "attributes": {
+          "openinference.span.kind": "AGENT"
+        },
+        "status": {
+          "status_code": "OK"
+        },
+        "start_time": 1700000000000000000,
+        "end_time": 1700000001000000000
+      },
+      {
+        "span_id": "s2",
+        "trace_id": "trace-clean-001",
+        "parent_id": "s1",
+        "name": "write_file",
+        "attributes": {
+          "openinference.span.kind": "TOOL",
+          "tool.name": "write_file"
+        },
+        "status": {
+          "status_code": "OK"
+        },
+        "start_time": 1700000000100000000,
+        "end_time": 1700000000200000000
+      }
+    ]
+  },
+  "state": {
+    "files": {
+      "README.md": {
+        "path": "README.md",
+        "exists": true,
+        "sha256": "abc123"
+      }
+    },
+    "tool_receipts": [
+      {
+        "tool_name": "write_file",
+        "success": true
+      }
+    ],
+    "http_receipts": []
+  },
+  "rules": [
+    {
+      "rule_id": "s",
+      "description": "sha",
+      "target": "file",
+      "predicate": {
+        "path": "README.md",
+        "must_exist": true,
+        "sha256": "zzz"
+      },
+      "severity_on_fail": "DRIFT"
+    }
+  ],
+  "expected_severities": [
+    "DRIFT"
+  ]
+}
