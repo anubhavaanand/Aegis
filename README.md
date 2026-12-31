@@ -220,6 +220,9 @@ Once installed, invoke via `aegis` (or `python -m aegis.cli`).
 | Command | Description |
 |---|---|
 | `aegis run --request "<request>"` | Execute through the full Aegis verification loop |
+| `aegis audit --trace <path> --state <path>` | Deterministic post-execution trace audit (exit 0 PASS / 1 FAIL) |
+| `aegis inspect <trace>` | Print parsed trace summary |
+| `aegis demo` | Run bundled offline audit demo |
 | `aegis discover-capabilities` | Auto-discover capabilities from MCP server configs |
 | `aegis list-audits` | List all stored compliance audit logs |
 | `aegis report --task-id <id>` | Inspect a historical compliance report |
